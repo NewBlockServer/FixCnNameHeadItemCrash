@@ -1,0 +1,14 @@
+name: FixCnNameHeadItemCrash
+version: '1.0-SNAPSHOT'
+main: newblock.fixCnNameHeadItemCrash.FixCnNameHeadItemCrash
+api-version: '1.21'
+depend:
+  - ProtocolLib
+commands:
+  fixcnnameheadeitemcrash:
+    description: 切换调试模式
+    usage: /fixcnnameheadeitemcrash debug
+permissions:
+  fixcnnameheadeitemcrash.debug:
+    description: 允许切换调试模式
+    default: op
