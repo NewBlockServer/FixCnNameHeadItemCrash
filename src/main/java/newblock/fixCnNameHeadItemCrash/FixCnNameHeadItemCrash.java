@@ -7,9 +7,9 @@ import com.comphenix.protocol.ProtocolLibrary;
 import com.comphenix.protocol.ProtocolManager;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -20,7 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class FixCnNameHeadItemCrash extends JavaPlugin {
-
     private ProtocolManager protocolManager;
     private boolean globalDebug = false;
     private final ConcurrentHashMap<UUID, Boolean> playerDebugMap = new ConcurrentHashMap<>();
@@ -28,7 +27,6 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
     @Override
     public void onEnable() {
         protocolManager = ProtocolLibrary.getProtocolManager();
-
         protocolManager.addPacketListener(new PacketAdapter(this,
                 PacketType.Play.Server.WINDOW_ITEMS,
                 PacketType.Play.Server.SET_SLOT) {
@@ -36,14 +34,12 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
             public void onPacketSending(PacketEvent event) {
                 UUID uuid = event.getPlayer().getUniqueId();
                 boolean debug = globalDebug || Boolean.TRUE.equals(playerDebugMap.get(uuid));
-
                 try {
                     String pktName = event.getPacketType().toString();
                     if (debug) {
                         Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 捕获包: " + pktName +
                                 " 玩家: " + event.getPlayer().getName());
                     }
-
                     if (event.getPacketType() == PacketType.Play.Server.WINDOW_ITEMS) {
                         List<ItemStack> itemList = null;
                         try {
@@ -57,7 +53,6 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                 Bukkit.getLogger().info("[FixCnNameHeadItemCrash] WINDOW_ITEMS: List读取失败: " + e.getMessage());
                             }
                         }
-
                         if (itemList != null) {
                             for (int i = 0; i < itemList.size(); i++) {
                                 ItemStack item = itemList.get(i);
@@ -67,7 +62,6 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                             (item.hasItemMeta() && item.getItemMeta().hasDisplayName() ?
                                                     " 名称:\"" + item.getItemMeta().getDisplayName() + "\"" : ""));
                                 }
-
                                 if (item.getType() == Material.PLAYER_HEAD) {
                                     ItemMeta meta = item.getItemMeta();
                                     if (!(meta instanceof SkullMeta)) {
@@ -82,21 +76,30 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                     if (debug) {
                                         Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 头颅 名称: \"" + name + "\"");
                                     }
-                                    if (!name.matches("[\\x00-\\x7F]*")) {
-                                        SkullMeta newMeta = (SkullMeta) skullMeta.clone();
-                                        newMeta.setDisplayName(skullMeta.getDisplayName());
-                                        newMeta.setOwningPlayer(null);
-                                        try {
-                                            newMeta.setOwnerProfile(null);
-                                        } catch (NoSuchMethodError ignored) {
-                                            // older API fallback
-                                        }
-                                        item.setItemMeta(newMeta);
-                                        itemList.set(i, item);
-
+                                    OfflinePlayer owningPlayer = skullMeta.getOwningPlayer();
+                                    String playerName = owningPlayer != null ? owningPlayer.getName() : "null";
+                                    if (debug) {
+                                        Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 拥有者: " + playerName);
+                                    }
+                                    // 只有头颅有拥有者（profile），且拥有者名称为非英文（中文）时才修改
+                                    if (owningPlayer == null || playerName.matches("[\\x00-\\x7F]*")) {
                                         if (debug) {
-                                            Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 已替换 非英文头颅 材质 at 槽位 " + i + " …");
+                                            Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 跳过: 无拥有者/拥有者名非中文");
                                         }
+                                        continue;
+                                    }
+                                    SkullMeta newMeta = (SkullMeta) skullMeta.clone();
+                                    newMeta.setDisplayName(skullMeta.getDisplayName());
+                                    newMeta.setOwningPlayer(null);
+                                    try {
+                                        newMeta.setOwnerProfile(null);
+                                    } catch (NoSuchMethodError ignored) {
+                                        // older API fallback
+                                    }
+                                    item.setItemMeta(newMeta);
+                                    itemList.set(i, item);
+                                    if (debug) {
+                                        Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 已替换 中文profile头颅 材质 at 槽位 " + i + " …");
                                     }
                                 }
                             }
@@ -110,7 +113,6 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                             }
                             return;
                         }
-
                         ItemStack[] items;
                         try {
                             items = event.getPacket().getItemArrayModifier().read(0);
@@ -123,14 +125,12 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                             }
                             return;
                         }
-
                         if (items == null || items.length == 0) {
                             if (debug) {
                                 Bukkit.getLogger().info("[FixCnNameHeadItemCrash] WINDOW_ITEMS: items 数组为 null 或 长度 0。");
                             }
                             return;
                         }
-
                         for (int i = 0; i < items.length; i++) {
                             ItemStack item = items[i];
                             if (item == null) continue;
@@ -153,23 +153,31 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                 if (debug) {
                                     Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 头颅 名称: \"" + name + "\"");
                                 }
-                                if (!name.matches("[\\x00-\\x7F]*")) {
-                                    SkullMeta newMeta = (SkullMeta) skullMeta.clone();
-                                    newMeta.setDisplayName(skullMeta.getDisplayName());
-                                    newMeta.setOwningPlayer(null);
-                                    try {
-                                        newMeta.setOwnerProfile(null);
-                                    } catch (NoSuchMethodError ignored) {
-                                    }
-                                    item.setItemMeta(newMeta);
-                                    items[i] = item;
-
-                                    Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 已替换 非英文头颅 材质 at 槽位 " + i +
-                                            " 原名: \"" + name + "\" 玩家: " + event.getPlayer().getName());
+                                OfflinePlayer owningPlayer = skullMeta.getOwningPlayer();
+                                String playerName = owningPlayer != null ? owningPlayer.getName() : "null";
+                                if (debug) {
+                                    Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 拥有者: " + playerName);
                                 }
+                                // 只有头颅有拥有者（profile），且拥有者名称为非英文（中文）时才修改
+                                if (owningPlayer == null || playerName.matches("[\\x00-\\x7F]*")) {
+                                    if (debug) {
+                                        Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 跳过: 无拥有者/拥有者名非中文");
+                                    }
+                                    continue;
+                                }
+                                SkullMeta newMeta = (SkullMeta) skullMeta.clone();
+                                newMeta.setDisplayName(skullMeta.getDisplayName());
+                                newMeta.setOwningPlayer(null);
+                                try {
+                                    newMeta.setOwnerProfile(null);
+                                } catch (NoSuchMethodError ignored) {
+                                }
+                                item.setItemMeta(newMeta);
+                                items[i] = item;
+                                Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 已替换 中文profile头颅 材质 at 槽位 " + i +
+                                        " 原名: \"" + name + "\" 玩家: " + event.getPlayer().getName());
                             }
                         }
-
                         try {
                             event.getPacket().getItemArrayModifier().write(0, items);
                             if (debug) {
@@ -178,7 +186,6 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                         } catch (Exception e) {
                             Bukkit.getLogger().warning("[FixCnNameHeadItemCrash] WINDOW_ITEMS: 数组 写回失败: " + e.getMessage());
                         }
-
                     } else if (event.getPacketType() == PacketType.Play.Server.SET_SLOT) {
                         int slotIndex;
                         try {
@@ -195,20 +202,17 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                             }
                             return;
                         }
-
                         if (item == null) {
                             if (debug) {
                                 Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT: 槽位 " + slotIndex + " item 为 null。");
                             }
                             return;
                         }
-
                         if (debug) {
                             Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT: 槽位 " + slotIndex + " 物品: " + item.getType() +
                                     (item.hasItemMeta() && item.getItemMeta().hasDisplayName() ?
                                             " 名称:\"" + item.getItemMeta().getDisplayName() + "\"" : ""));
                         }
-
                         if (item.getType() == Material.PLAYER_HEAD) {
                             ItemMeta meta = item.getItemMeta();
                             if (!(meta instanceof SkullMeta)) {
@@ -224,25 +228,34 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                 Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT 槽位 " + slotIndex +
                                         " 头颅 名称: \"" + name + "\"");
                             }
-
-                            if (!name.matches("[\\x00-\\x7F]*")) {
-                                SkullMeta newMeta = (SkullMeta) skullMeta.clone();
-                                newMeta.setDisplayName(skullMeta.getDisplayName());
-                                newMeta.setOwningPlayer(null);
-                                try {
-                                    newMeta.setOwnerProfile(null);
-                                } catch (NoSuchMethodError ignored) {
+                            OfflinePlayer owningPlayer = skullMeta.getOwningPlayer();
+                            String playerName = owningPlayer != null ? owningPlayer.getName() : "null";
+                            if (debug) {
+                                Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT 槽位 " + slotIndex + " 拥有者: " + playerName);
+                            }
+                            // 只有头颅有拥有者（profile），且拥有者名称为非英文（中文）时才修改
+                            if (owningPlayer == null || playerName.matches("[\\x00-\\x7F]*")) {
+                                if (debug) {
+                                    Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT 槽位 " + slotIndex + " 跳过: 无拥有者/拥有者名非中文");
                                 }
-                                item.setItemMeta(newMeta);
-                                try {
-                                    event.getPacket().getItemModifier().write(0, item);
-                                    if (debug) {
-                                        Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT 已替换 非英文头颅 材质 at 槽位 " +
-                                                slotIndex + " 原名: \"" + name + "\" 玩家: " + event.getPlayer().getName());
-                                    }
-                                } catch (Exception e) {
-                                    Bukkit.getLogger().warning("[FixCnNameHeadItemCrash] SET_SLOT 写回 item 失败: " + e.getMessage());
+                                return;
+                            }
+                            SkullMeta newMeta = (SkullMeta) skullMeta.clone();
+                            newMeta.setDisplayName(skullMeta.getDisplayName());
+                            newMeta.setOwningPlayer(null);
+                            try {
+                                newMeta.setOwnerProfile(null);
+                            } catch (NoSuchMethodError ignored) {
+                            }
+                            item.setItemMeta(newMeta);
+                            try {
+                                event.getPacket().getItemModifier().write(0, item);
+                                if (debug) {
+                                    Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT 已替换 中文profile头颅 材质 at 槽位 " +
+                                            slotIndex + " 原名: \"" + name + "\" 玩家: " + event.getPlayer().getName());
                                 }
+                            } catch (Exception e) {
+                                Bukkit.getLogger().warning("[FixCnNameHeadItemCrash] SET_SLOT 写回 item 失败: " + e.getMessage());
                             }
                         }
                     }
@@ -252,7 +265,6 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                 }
             }
         });
-
         getLogger().info("FixCnNameHeadItemCrash 已启动");
     }
 
