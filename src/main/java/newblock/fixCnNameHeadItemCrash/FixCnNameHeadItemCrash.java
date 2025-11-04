@@ -77,7 +77,7 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                         Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 头颅 名称: \"" + name + "\"");
                                     }
                                     OfflinePlayer owningPlayer = skullMeta.getOwningPlayer();
-                                    String playerName = owningPlayer != null ? owningPlayer.getName() : "null";
+                                    String playerName = owningPlayer != null && owningPlayer.getName() != null ? owningPlayer.getName() : "null";
                                     if (debug) {
                                         Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 拥有者: " + playerName);
                                     }
@@ -154,7 +154,7 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                     Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 头颅 名称: \"" + name + "\"");
                                 }
                                 OfflinePlayer owningPlayer = skullMeta.getOwningPlayer();
-                                String playerName = owningPlayer != null ? owningPlayer.getName() : "null";
+                                String playerName = owningPlayer != null && owningPlayer.getName() != null ? owningPlayer.getName() : "null";
                                 if (debug) {
                                     Bukkit.getLogger().info("[FixCnNameHeadItemCrash] 槽位 " + i + " 拥有者: " + playerName);
                                 }
@@ -229,7 +229,7 @@ public final class FixCnNameHeadItemCrash extends JavaPlugin {
                                         " 头颅 名称: \"" + name + "\"");
                             }
                             OfflinePlayer owningPlayer = skullMeta.getOwningPlayer();
-                            String playerName = owningPlayer != null ? owningPlayer.getName() : "null";
+                            String playerName = owningPlayer != null && owningPlayer.getName() != null ? owningPlayer.getName() : "null";
                             if (debug) {
                                 Bukkit.getLogger().info("[FixCnNameHeadItemCrash] SET_SLOT 槽位 " + slotIndex + " 拥有者: " + playerName);
                             }
